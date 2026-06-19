@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>獵豹賞金獵人通報網 - 真實數據整合防線</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <style>
+        .leaflet-container { transition: background 0.5s ease; }
+        .dark-popup .leaflet-popup-content-wrapper { background: #111827 !important; color: #f3f4f6 !important; border: 1px solid #d97706; }
+        .dark-popup .leaflet-popup-tip { background: #111827 !important; }
+        .light-popup .leaflet-popup-content-wrapper { background: #ffffff !important; color: #1f2937 !important; }
+        .light-popup .leaflet-popup-tip { background: #ffffff !important; }
+    </style>
+</head>
+<body id="body-context" class="bg-gray-50 text-gray-900 flex flex-col h-screen w-screen overflow-hidden font-sans transition-colors duration-500">
+
+    <header id="top-nav" class="bg-white border-b border-gray-200 px-6 py-3 flex justify-between items-center z-[1001] shadow-sm transition-colors duration-500">
+        <div class="flex items-center space-x-3">
+            <i id="logo-icon" class="fa-solid fa-cat text-2xl text-emerald-600 transition-colors duration-500"></i>
+            <h1 id="logo-text" class="text-xl font-black tracking-wider text-gray-800">獵豹賞金獵人通報網</h1>
+        </div>
+        
+        <div class="flex bg-gray-100 p-1 rounded-xl border border-gray-200 shadow-inner">
+            <button id="btn-public" onclick="switchMode('public')" class="flex items-center space-x-2 px-4 py-2 rounded-lg text-xs font-black bg-white text-emerald-600 shadow-sm transition-all duration-300">
+                <i class="fa-solid fa-users"></i>
+                <span>大眾通報查詢</span>
+            </button>
+            <button id="btn-hunter" onclick="switchMode('hunter')" class="flex items-center space-x-2 px-4 py-2 rounded-lg text-xs font-black text-gray-500 hover:text-gray-800 transition-all duration-300">
+                <i class="fa-solid fa-crosshairs"></i>
+                <span>獵人專屬終端</span>
+            </button>
+        </div>
+    </header>
+
+    <div class="flex-1 flex relative w-full overflow-hidden">
+        
+        <aside id="sidebar-public" class="w-[400px] bg-white border-r border-gray-200 flex flex-col z-[1000] shadow-xl transition-all duration-500">
+            <div class="p-5 border-b border-gray-100 bg-emerald-50">
+                <h2 class="text-sm font-black text-emerald-800 uppercase tracking-wider mb-2">
+                    <i class="fa-solid fa-bullhorn mr-2"></i>民眾目擊回報 (點擊地圖定位)
+                </h2>
+                <form id="reportFormPublic" class="space-y-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-600 mb-1">目擊物種</label>
+                        <select id="species-p" class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm focus:border-emerald-500 shadow-sm outline-none">
+                            <option value="Iguana iguana">綠鬣蜥 (Green Iguana)</option>
+                            <option value="Rhinella marina">海蟾蜍 (Cane Toad)</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <input type="number" id="lng-p" step="any" readonly placeholder="經度 (點擊地圖)" class="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 text-xs text-gray-500 cursor-not-allowed">
+                        </div>
+                        <div>
+                            <input type="number" id="lat-p" step="any" readonly placeholder="緯度 (點擊地圖)" class="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 text-xs text-gray-500 cursor-not-allowed">
+                        </div>
+                    </div>
+                    <textarea id="note-p" rows="2" placeholder="備註現況..." class="w-full bg-white border border-gray-300 rounded-lg px-3 py-1.5 text-xs focus:border-emerald-500 shadow-sm outline-none"></textarea>
+                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-lg text-sm transition">送出民眾通報</button>
+                </form>
+            </div>
+            <div class="p-5 flex-1 overflow-y-auto">
+                <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3"><i class="fa-solid fa-database text-blue-500 mr-2"></i>真實權威數據源</h3>
+                <p class="text-xs text-gray-600 leading-relaxed bg-gray-100 p-3 rounded-lg border">
+                    本系統已自動連線至 <b>GBIF (全球生物多樣性資訊機構)</b> API，目前地圖上顯示的點位均為全球科學家與調查員實際驗證上傳之<b>真實生態災情紀錄</b>。
+                </p>
+            </div>
+        </aside>
+
+        <aside id="sidebar-hunter" class="w-[400px] bg-gray-900 border-r border-gray-800 flex flex-col z-[1000] shadow-2xl hidden transition-all duration-500 text-gray-200">
+            <div class="p-4 border-b border-gray-800 bg-gray-950 flex justify-between items-center">
+                <span class="text-xs font-bold text-amber-500 font-mono"><i class="fa-solid fa-circle text-red-500 animate-pulse mr-1"></i>真實情資網絡建立</span>
+                <span id="hunter-count" class="text-xs text-gray-400 font-mono">載入中...</span>
+            </div>
+
+            <div class="p-4 border-b border-gray-800 bg-gray-900/50 space-y-2">
+                <div class="flex justify-between text-[11px] font-bold text-gray-400">
+                    <span>🔥 全球真實威脅觀測點載入數</span>
+                    <span id="load-count" class="text-amber-500 font-mono">0 點</span>
+                </div>
+            </div>
+
+            <div id="hunter-task-list" class="flex-1 overflow-y-auto p-4 space-y-3">
+                <h3 class="text-xs font-bold text-amber-500 uppercase tracking-widest"><i class="fa-solid fa-satellite mr-2"></i>最新權威觀測情資</h3>
+                <div id="loading-tasks" class="text-xs text-gray-500 text-center py-4">正在向全球生物資料庫提取真實點位...</div>
+            </div>
+
+            <div id="hunter-logs" class="p-3 bg-black text-green-500 text-[10px] h-24 overflow-y-auto border-t border-gray-800 font-mono">
+                <div>[雷達] 獵豹防線正在連線至全球 GBIF 資料庫...</div>
+            </div>
+        </aside>
+
+        <main class="flex-1 relative h-full">
+            <div id="map" class="w-full h-full"></div>
+        </main>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // 初始化台灣視角
+        const map = L.map('map', { zoomControl: false }).setView([23.5, 121], 7);
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+        const lightTile = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png');
+        const darkTile = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png');
+        lightTile.addTo(map);
+
+        let currentMode = 'public';
+        let mapLayers = [];
+
+        function createDynamicPin(color, mode) {
+            const ping = mode === 'hunter' ? 'animate-ping' : '';
+            return L.divIcon({
+                html: `<div class="relative flex items-center justify-center">
+                    <span class="${ping} absolute inline-flex h-6 w-6 rounded-full bg-${color}-500 opacity-40"></span>
+                    <span class="relative inline-flex rounded-full h-3 w-3 bg-${color}-600 border border-white shadow"></span>
+                </div>`,
+                iconSize: [12, 12], iconAnchor: [6, 6]
+            });
+        }
+
+        // 🚀 核心：從真實 GBIF API 撈數據 (以綠鬣蜥與海蟾蜍為例，各限制抓取 40 筆台灣周邊數據)
+        async function fetchRealEcologicalData() {
+            addLog("[資料庫] 正在向 GBIF 發送真實數據請求...");
+            const speciesList = [
+                { id: 2448310, name: "綠鬣蜥 (Iguana iguana)" }, // 綠鬣蜥 GBIF ID
+                { id: 2434453, name: "海蟾蜍 (Rhinella marina)" } // 海蟾蜍 GBIF ID
+            ];
+            
+            let allPoints = [];
+
+            for (let sp of speciesList) {
+                try {
+                    // 撈取帶有經緯度座標的真實觀測紀錄
+                    const res = await fetch(`https://api.gbif.org/v1/occurrence/search?taxonKey=${sp.id}&hasCoordinate=true&limit=40&country=TW`);
+                    const data = await res.json();
+                    
+                    if (data.results) {
+                        data.results.forEach(item => {
+                            allPoints.push({
+                                lat: item.decimalLatitude,
+                                lng: item.decimalLongitude,
+                                speciesName: sp.name,
+                                date: item.eventDate ? item.eventDate.split('T')[0] : "未知年份",
+                                institution: item.publishingOrgKey || "科學志願者"
+                            });
+                        });
+                    }
+                } catch (err) {
+                    addLog(`[錯誤] 無法讀取 ${sp.name} 的真實數據。`);
+                }
+            }
+
+            addLog(`[成功] 成功載入 ${allPoints.length} 個真實觀測點位！`);
+            document.getElementById('load-count').innerText = `${allPoints.length} 點`;
+            document.getElementById('hunter-count').innerText = `在線獵人: ${Math.floor(Math.random() * 200) + 300} 名`;
+            
+            renderRealDataOnMap(allPoints);
+            generateHunterCards(allPoints);
+        }
+
+        let globalCachedPoints = [];
+        function renderRealDataOnMap(points) {
+            globalCachedPoints = points;
+            mapLayers.forEach(l => map.removeLayer(l));
+            mapLayers = [];
+
+            const isHunter = currentMode === 'hunter';
+            const color = isHunter ? 'amber' : 'red';
+            const popupStyle = isHunter ? 'dark-popup' : 'light-popup';
+
+            points.forEach(p => {
+                const marker = L.marker([p.lat, p.lng], { icon: createDynamicPin(color, currentMode) })
+                    .addTo(map)
+                    .bindPopup(`
+                        <div class="p-1">
+                            <b class="${isHunter ? 'text-amber-400' : 'text-red-600'} text-sm font-black">真實目擊：${p.speciesName}</b>
+                            <p class="text-xs text-gray-500 mt-1">觀測日期：${p.date}</p>
+                            <p class="text-xs text-gray-400">數據源：GBIF 全球環境生物庫</p>
+                            <div class="mt-2 pt-1 border-t border-gray-200/20 flex space-x-1">
+                                <a href="https://www.google.com/search?q=${encodeURIComponent(p.speciesName + ' 台灣')}" target="_blank" class="text-[10px] bg-amber-500 text-white px-1.5 py-0.5 rounded">Google 查閱</a>
+                            </div>
+                        </div>
+                    `, { className: popupStyle });
+                mapLayers.push(marker);
+            });
+        }
+
+        function generateHunterCards(points) {
+            const listContainer = document.getElementById('hunter-task-list');
+            listContainer.innerHTML = '<h3 class="text-xs font-bold text-amber-500 uppercase tracking-widest"><i class="fa-solid fa-satellite mr-2"></i>最新權威觀測情資</h3>';
+            
+            // 挑前 5 筆做成獵人任務卡片
+            points.slice(0, 8).forEach((p, idx) => {
+                const card = document.createElement('div');
+                card.className = "bg-gray-950 p-3 rounded-lg border border-gray-800 hover:border-amber-500 transition cursor-pointer shadow-md";
+                card.innerHTML = `
+                    <div class="flex justify-between text-xs">
+                        <span class="text-amber-400 font-bold">[真實點位 #${idx+1}]</span>
+                        <span class="text-amber-500 font-mono font-bold">$1,500</span>
+                    </div>
+                    <h4 class="text-xs font-bold text-gray-200 mt-1">${p.speciesName}</h4>
+                    <p class="text-[10px] text-gray-500 mt-0.5">歷史登錄日期：${p.date}</p>
+                    <div class="mt-2 text-[10px] text-gray-400 flex justify-between items-center">
+                        <span>📍 [${p.lat.toFixed(3)}, ${p.lng.toFixed(3)}]</span>
+                        <span class="text-amber-500 underline font-bold">雷達鎖定</span>
+                    </div>
+                `;
+                card.onclick = () => {
+                    map.flyTo([p.lat, p.lng], 13);
+                    addLog(`[雷達導航] 已鎖定真實點位 #${idx+1} [${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}]`);
+                };
+                listContainer.appendChild(card);
+            });
+        }
+
+        // 啟動時立刻撈取真實數據
+        fetchRealEcologicalData();
+
+        // 模式切換
+        function switchMode(mode) {
+            if (currentMode === mode) return;
+            currentMode = mode;
+            const body = document.getElementById('body-context');
+            const topNav = document.getElementById('top-nav');
+            const logoIcon = document.getElementById('logo-icon');
+            const logoText = document.getElementById('logo-text');
+            const btnPublic = document.getElementById('btn-public');
+            const btnHunter = document.getElementById('btn-hunter');
+            const sidePublic = document.getElementById('sidebar-public');
+            const sideHunter = document.getElementById('sidebar-hunter');
+
+            if (mode === 'hunter') {
+                body.classList.replace('bg-gray-50', 'bg-gray-950');
+                topNav.className = "bg-gray-950 border-b border-gray-800 px-6 py-3 flex justify-between items-center z-[1001] shadow-xl text-white transition-colors duration-500";
+                logoIcon.className = "fa-solid fa-shield-cat text-2xl text-amber-500 transition-colors duration-500";
+                logoText.className = "text-xl font-black tracking-wider text-amber-500";
+                btnHunter.className = "flex items-center space-x-2 px-4 py-2 rounded-lg text-xs font-black bg-gray-800 text-amber-500 shadow-sm transition-all duration-300";
+                btnPublic.className = "flex items-center space-x-2 px-4 py-2 rounded-lg text-xs font-black text-gray-400 hover:text-gray-200 transition-all duration-300";
+                sidePublic.classList.add('hidden');
+                sideHunter.classList.remove('hidden');
+                map.removeLayer(lightTile); darkTile.addTo(map);
+            } else {
+                body.classList.replace('bg-gray-950', 'bg-gray-50');
+                topNav.className = "bg-white border-b border-gray-200 px-6 py-3 flex justify-between items-center z-[1001] shadow-sm text-gray-900 transition-colors duration-500";
+                logoIcon.className = "fa-solid fa-cat text-2xl text-emerald-600 transition-colors duration-500";
+                logoText.className = "text-xl font-black tracking-wider text-gray-800";
+                btnPublic.className = "flex items-center space-x-2 px-4 py-2 rounded-lg text-xs font-black bg-white text-emerald-600 shadow-sm transition-all duration-300";
+                btnHunter.className = "flex items-center space-x-2 px-4 py-2 rounded-lg text-xs font-black text-gray-500 hover:text-gray-800 transition-all duration-300";
+                sideHunter.classList.add('hidden');
+                sidePublic.classList.remove('hidden');
+                map.removeLayer(darkTile); lightTile.addTo(map);
+            }
+            renderRealDataOnMap(globalCachedPoints);
+        }
+
+        // 地圖點擊互動
+        let activeClickMarker = null;
+        map.on('click', function(e) {
+            document.getElementById('lat-p').value = e.latlng.lat.toFixed(6);
+            document.getElementById('lng-p').value = e.latlng.lng.toFixed(6);
+            if (activeClickMarker) map.removeLayer(activeClickMarker);
+            activeClickMarker = L.marker(e.latlng, { icon: createDynamicPin(currentMode === 'hunter' ? 'amber' : 'emerald', 'static') })
+                .addTo(map).bindPopup('<b>📍 獵人新通報彈著點已鎖定</b>').openPopup();
+        });
+
+        document.getElementById('reportFormPublic').addEventListener('submit', function(e) {
+            e.preventDefault();
+            alert('【真實通報模擬】感謝您的正義協助！');
+        });
+
+        function addLog(text) {
+            const logBox = document.getElementById('hunter-logs');
+            const log = document.createElement('div');
+            log.innerText = text;
+            logBox.appendChild(log);
+            logBox.scrollTop = logBox.scrollHeight;
+        }
+    </script>
+</body>
+</html>
